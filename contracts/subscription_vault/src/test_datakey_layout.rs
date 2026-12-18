@@ -79,7 +79,7 @@ fn test_datakey_discriminants_snapshot() {
         (53, DataKey::PayoutSchedule(addr.clone())),
         (54, DataKey::PendingTreasuryChange),
         (55, DataKey::TransferIntent(0)),
-        (56, DataKey::Kyc(KycKey::MerchantStatus(addr.clone()))),
+        (56, DataKey::MerchantKyc(KycKey::MerchantStatus(addr.clone()))),
         (57, DataKey::Coupon(Symbol::new(&env, "c"))),
         (58, DataKey::CouponRedemptions(Symbol::new(&env, "c"))),
         (59, DataKey::Credential(0)),
@@ -113,8 +113,7 @@ fn test_datakey_discriminants_snapshot() {
         (87, DataKey::DisputeWindowSecs),
         (88, DataKey::IdempotencyTtlSecs),
         (89, DataKey::MerchantCreditLimits(addr)),
-        (91, DataKey::PauseStart(0)),
-        (92, DataKey::PausedDuration(0)),
+        (90, DataKey::KycRequired),
     ];
 
     for (expected, key) in cases {
@@ -192,7 +191,7 @@ fn test_datakey_serialized_discriminants_snapshot() {
         (53, DataKey::PayoutSchedule(addr.clone())),
         (54, DataKey::PendingTreasuryChange),
         (55, DataKey::TransferIntent(0)),
-        (56, DataKey::Kyc(KycKey::MerchantStatus(addr.clone()))),
+        (56, DataKey::MerchantKyc(KycKey::MerchantStatus(addr.clone()))),
         (57, DataKey::Coupon(coupon.clone())),
         (58, DataKey::CouponRedemptions(coupon.clone())),
         (59, DataKey::Credential(0)),
@@ -226,8 +225,7 @@ fn test_datakey_serialized_discriminants_snapshot() {
         (87, DataKey::DisputeWindowSecs),
         (88, DataKey::IdempotencyTtlSecs),
         (89, DataKey::MerchantCreditLimits(addr2)),
-        (91, DataKey::PauseStart(0)),
-        (92, DataKey::PausedDuration(0)),
+        (90, DataKey::KycRequired),
     ];
 
     for (expected, key) in cases {
@@ -322,7 +320,7 @@ fn test_datakey_no_duplicate_discriminants() {
         DataKey::PayoutSchedule(addr.clone()),
         DataKey::PendingTreasuryChange,
         DataKey::TransferIntent(0),
-        DataKey::Kyc(KycKey::MerchantStatus(addr.clone())),
+        DataKey::MerchantKyc(KycKey::MerchantStatus(addr.clone())),
         DataKey::Coupon(Symbol::new(&env, "c")),
         DataKey::CouponRedemptions(Symbol::new(&env, "c")),
         DataKey::Credential(0),
@@ -356,8 +354,7 @@ fn test_datakey_no_duplicate_discriminants() {
         DataKey::DisputeWindowSecs,
         DataKey::IdempotencyTtlSecs,
         DataKey::MerchantCreditLimits(addr),
-        DataKey::PauseStart(0),
-        DataKey::PausedDuration(0),
+        DataKey::KycRequired,
     ];
 
     let mut seen = std::collections::HashSet::new();
@@ -365,4 +362,23 @@ fn test_datakey_no_duplicate_discriminants() {
         let d = key.canonical_discriminant();
         assert!(seen.insert(d), "duplicate canonical discriminant: {d}");
     }
+}
+
+#[test]
+fn merchant_kyc_and_balance_have_distinct_discriminants() {
+    let env = env();
+    let merchant = Address::generate(&env);
+    let token = Address::generate(&env);
+    let kyc = DataKey::MerchantKyc(KycKey::MerchantStatus(merchant.clone()));
+    let balance = DataKey::MerchantBalance(merchant, token);
+
+    assert_ne!(kyc.canonical_discriminant(), balance.canonical_discriminant());
+
+    let kyc_fields = Vec::<Val>::try_from_val(&env, &kyc.into_val(&env)).unwrap();
+    let balance_fields = Vec::<Val>::try_from_val(&env, &balance.into_val(&env)).unwrap();
+    let kyc_discriminant = u32::try_from_val(&env, &kyc_fields.get(0).unwrap()).unwrap();
+    let balance_discriminant = u32::try_from_val(&env, &balance_fields.get(0).unwrap()).unwrap();
+    assert_ne!(kyc_discriminant, balance_discriminant);
+    assert_eq!(kyc_discriminant, 56);
+    assert_eq!(balance_discriminant, 33);
 }

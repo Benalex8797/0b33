@@ -179,7 +179,7 @@ pub fn require_active_merchant_kyc(env: &Env, merchant: &Address) -> Result<(), 
         return Ok(());
     }
 
-    let key = DataKey::Kyc(KycKey::MerchantStatus(merchant.clone()));
+    let key = DataKey::MerchantKyc(KycKey::MerchantStatus(merchant.clone()));
     match env.storage().instance().get::<_, MerchantKyc>(&key) {
         Some(kyc) if kyc.status => Ok(()),
         _ => Err(Error::KycRequired),

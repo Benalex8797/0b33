@@ -218,16 +218,7 @@ pub struct MerchantKyc {
     pub status: bool,
 }
 
-/// Storage keys for secondary indices.
-///
-/// ## Storage Layout — Discriminant Registry
-///
-/// The Soroban `#[contracttype]` macro serialises enum variants by their
-/// **declaration order** (0-indexed). The discriminant numbers below are the
-/// canonical, frozen identifiers for each key and match
-/// [`DataKey::canonical_discriminant`]. **Never reorder or remove a variant** —
-/// doing so shifts all subsequent discriminants and silently corrupts live
-/// Discriminant for [`DataKey::Kyc`] — selects which KYC record to look up.
+/// Selects which merchant KYC record to look up.
 #[contracttype(export = false)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum KycKey {
@@ -235,13 +226,21 @@ pub enum KycKey {
     MerchantStatus(Address),
 }
 
-/// storage. Only append new variants at the end.
+/// Storage keys for contract state.
 ///
-/// The **Storage tier** column is authoritative: every instance-tier key below
-/// is also listed in [`KNOWN_INSTANCE_KEY_DISCRIMINANTS`], the allowlist that
-/// [`assert_known_data_key`] checks at instance read/write sites. When you add a
-/// variant, append a row here, add its arm to `canonical_discriminant`, and —
-/// if it is instance-tier — add its discriminant to the allowlist.
+/// ## Storage Layout — Discriminant Registry
+///
+/// Soroban serializes each `#[contracttype]` enum variant with a declaration-
+/// order discriminant (0-indexed). This enum tag namespaces the key independently
+/// of its payload, so payload bytes from different variants cannot collide.
+/// The values are frozen and match [`DataKey::canonical_discriminant`];
+/// **never reorder or remove a variant** because that changes persisted keys.
+/// Only append new variants.
+///
+/// Every instance-tier key is also listed in
+/// [`KNOWN_INSTANCE_KEY_DISCRIMINANTS`], the allowlist checked by
+/// [`assert_known_data_key`]. When adding an instance-tier variant, add its
+/// discriminant to that allowlist as well.
 #[contracttype(export = false)]
 #[derive(Clone)]
 pub enum DataKey {
@@ -358,7 +357,7 @@ pub enum DataKey {
     /// Transfer intent keyed by subscription ID (instance). Discriminant 55.
     TransferIntent(u32),
     /// KYC requirements and merchant status. Discriminant 56.
-    Kyc(KycKey),
+    MerchantKyc(KycKey),
     /// Coupon configuration keyed by code. Discriminant 57.
     Coupon(soroban_sdk::Symbol),
     /// Coupon redemption counter keyed by code. Discriminant 58.
@@ -520,7 +519,7 @@ impl DataKey {
             DataKey::PayoutSchedule(_) => 53,
             DataKey::PendingTreasuryChange => 54,
             DataKey::TransferIntent(_) => 55,
-            DataKey::Kyc(_) => 56,
+            DataKey::MerchantKyc(_) => 56,
             DataKey::Coupon(_) => 57,
             DataKey::CouponRedemptions(_) => 58,
             DataKey::Credential(_) => 59,
